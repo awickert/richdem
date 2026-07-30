@@ -283,7 +283,13 @@ class Array2D {
  public:
   Array2D(){
     #ifdef USEGDAL
-    GDALAllRegister();
+    // Register GDAL drivers exactly once per process. GDALAllRegister() mutates a global driver
+    // registry and is NOT thread-safe, so calling it on every Array2D construction races when
+    // arrays are built concurrently on multiple threads (e.g. the thread-backed distributed
+    // DepressionHierarchy harness -> intermittent heap corruption). A function-local static is
+    // initialized once, thread-safely (C++11 [stmt.dcl]/4), which is all GDALAllRegister needs.
+    static const bool gdal_registered = [](){ GDALAllRegister(); return true; }();
+    (void)gdal_registered;
     #endif
   }
 
